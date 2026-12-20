@@ -8,15 +8,29 @@
   const EVENT_DAY_START_UTC = "2026-12-11T23:00:00Z"; // 2026-12-12 00:00 CET (UTC+1)
   const EVENT_DAY_END_UTC = "2026-12-12T23:00:00Z";   // 2026-12-13 00:00 CET (exclusive)
 
+  const PHASE_LABELS = {
+    sr: {
+      pre: "PRE DATUMA (pre 12.12.2026. CET)",
+      event_day: "DATUM DOGAĐAJA (12.12. CET) — UNUTARDNEVNI STATUS NEUTVRĐEN",
+      post: "POSLE DATUMA (od 13.12.2026. CET)",
+    },
+    en: {
+      pre: "BEFORE EVENT DATE (before Dec 12, 2026 CET)",
+      event_day: "EVENT DATE (Dec 12 CET) — INTRADAY STATUS UNESTABLISHED",
+      post: "AFTER EVENT DATE (from Dec 13, 2026 CET)",
+    },
+  };
+
   // Three-state date-only classification in Belgrade winter local time (CET = UTC+1).
   // Never classifies the whole event day as "after" without a verified intraday timestamp.
-  function classifyIncidentPhase(isoUtc) {
+  function classifyIncidentPhase(isoUtc, lang = "sr") {
     const ms = Date.parse(isoUtc);
     const cetDate = new Date(ms + 3600 * 1000).toISOString().slice(0, 10);
+    const dict = PHASE_LABELS[lang === "en" ? "en" : "sr"];
     if (cetDate < EVENT_DATE_CET) {
       return {
         key: "pre",
-        label: "PRE DATUMA (pre 12.12.2026. CET)",
+        label: dict.pre,
         cssClass: "pre",
         cetDate,
       };
@@ -24,14 +38,14 @@
     if (cetDate === EVENT_DATE_CET) {
       return {
         key: "event_day",
-        label: "DATUM DOGAĐAJA (12.12. CET) — UNUTARDNEVNI STATUS NEUTVRĐEN",
+        label: dict.event_day,
         cssClass: "event-day",
         cetDate,
       };
     }
     return {
       key: "post",
-      label: "POSLE DATUMA (od 13.12.2026. CET)",
+      label: dict.post,
       cssClass: "post",
       cetDate,
     };
@@ -53,9 +67,331 @@
     return;
   }
 
+  const LANG_STORAGE_KEY = "volmax_env03_lang";
+
+  const I18N = {
+    sr: {
+      pageTitle: "VolMax ENV-03 — Barič: pregled javnih merenja, meteorologije i praznina",
+      appTitle: "VolMax ENV-03 · Barič — mapa javnih merenja, porekla i praznina",
+      appSubtitleHtml:
+        'Istraživački prototip · SEPA HVD snimak <code>20261219010618</code> (19. nov – 19. dec 2026 UTC) · <strong>Bez modela disperzije oblaka</strong>',
+      statusBadge: "PRELIMINARNI PODACI · NIJE QA/QC",
+      disclaimerHtml:
+        '<strong>Ograničenje:</strong> Preliminarni podaci / Istraživački prototip — <strong>NIJE model disperzije oblaka</strong>, <strong>NIJE procena zdravstvene bezbednosti</strong> i <strong>NE zamenjuje zvanična uputstva SEPA ili GZZJZ</strong>. Formaldehid nije prisutan u redovnom SEPA API-ju. Tačne koordinate vanrednih GZZJZ tačaka nisu objavljene u saopštenjima.',
+      lblParam: "Parametar:",
+      lblMeteo: "Izvor vetra:",
+      meteoOptions: {
+        lybe_metar_measured: "LYBE METAR (mereno, ~19,4 km NNE)",
+        ecmwf_ifs_nwp: "ECMWF IFS (NWP model, ~9 km)",
+        era5_reanalysis: "ERA5 (reanaliza, prestaje 13.12. 23:00Z)",
+      },
+      lblNearby: "Okolne BG stanice (≤25 km)",
+      lblGzzjz: "Vanredna GZZJZ mesta (nepotvrđ. koord.)",
+      lblBasemap: "Geografska podloga (Sava, Dunav, putevi)",
+      mapAria: "Mapa SEPA mernih stanica u okolini Bariča",
+      legSepaHtml: '<i class="dot dot-sepa"></i> SEPA stanica (preliminarno)',
+      legMissingHtml: '<i class="dot dot-missing"></i> Nedostajući sat (null)',
+      legBaricHtml: '<i class="dot dot-baric"></i> Barič (pribl. centroid zone)',
+      legGzzjzHtml: '<i class="dot dot-gzzjz"></i> GZZJZ vanredno (pribl. naselje)',
+      basemapAttribHtml:
+        'Lokalna vektorska podloga (Sava, Dunav, putevi, naselja): &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL) · 0 eksternih tile zahteva.',
+      btnPre: "Pre datuma (11.12. 12 CET)",
+      btnIncident: "Datum događaja (12.12. 00 CET)",
+      btnPost: "Posle datuma (13.12. 12 CET)",
+      btnPlay: "▶ Pusti",
+      btnPause: "⏸ Pauza",
+      incidentBandTitle:
+        "12.12.2026 CET (11.12. 23:00Z – 12.12. 23:00Z): datum događaja — unutardnevni status neutvrđen",
+      sliderAria: "Vremenski klizač u UTC satima",
+      axisMid: "12.12.2026 CET (žuta traka: unutardnevni status neutvrđen)",
+      chartTitleDefault: "Vremenska serija izabrane stanice",
+      chartNotMeasured: (name, param) => `${name} · ${param} (nije mereno na ovoj stanici)`,
+      chartNoDataBody: "Nema merenja za izabrani parametar na ovoj stanici.",
+      chartSeriesTitle: (name, id, param, unit, miss, total) =>
+        `${name} (ID ${id}) · ${param} [${unit}] · nedostaje ${miss}/${total} h`,
+      chartNote:
+        "Sive trake = nedostajući sati (null) · Žuta traka = 12.12.2026 CET (11.12. 23:00Z – 12.12. 23:00Z, tačan sat događaja neutvrđen)",
+      chartAria: "Vremenska serija izabrane SEPA stanice",
+      chartEventTick: "12.12 CET",
+      baricTag: "Barič (pribl. zona)",
+      approxSuffix: "(pribl.)",
+      canvasNoticeOn:
+        "Lokacije iz stations.csv · Bez interpolacije · Lokalna podloga (© OpenStreetMap contributors)",
+      canvasNoticeOff:
+        "Lokacije iz stations.csv · Bez interpolacije · Offline koordinatna mreža",
+      hStation: "Izabrana SEPA stanica",
+      lblStationSelect: "Izbor stanice (tastatura):",
+      stationSelectAria: "Izbor SEPA merne stanice",
+      grpRegOpt: "Reg.",
+      grpBgOpt: "BG≤25km",
+      stLabels: {
+        station: "Stanica",
+        municipality: "Opština / mreža",
+        coords: "Koordinate",
+        paramHour: "Parametar / sat",
+        time: "Vreme",
+        missing30d: "Nedostaje u 30d",
+        source: "Izvor",
+        status: "Status podatka",
+      },
+      stGroupReg: "Regionalnih 5",
+      stGroupBg: "BG ≤25 km",
+      stDistSuffix: (km) => `(~${km} km od pribl. zone Bariča)`,
+      stNotMeasured: "Nije mereno na stanici",
+      stNullHour: "null (nedostaje sat)",
+      stSourceVal: "SEPA HVD Open Data (CC BY equiv.)",
+      stStatusHtml: "<strong>preliminary (neverifikovano)</strong>",
+      hMeteo: "Vetar i meteorologija (odvojen sloj)",
+      compassAria: "Kompas smera vetra",
+      era5LagPill:
+        "ERA5 kašnjenje: podatak nedostaje (null) posle 2026-12-13 23:00Z",
+      meteoLabels: {
+        lybe_metar_measured: "LYBE METAR (mereno, ~19,4 km NNE od Bariča)",
+        ecmwf_ifs_nwp: "ECMWF IFS (NWP model, ~9 km mreža)",
+        era5_reanalysis: "ERA5 (reanaliza, ~25–31 km; prestaje 2026-12-13 23:00Z)",
+      },
+      windLabel: "Vetar",
+      dirFromLabel: "smer odakle",
+      tempLabel: "Temp",
+      rhLabel: "RH",
+      meteoNoteHtml:
+        'Meteorološka konvencija: navedeni ugao je smer <strong>ODAKLE</strong> vetar duva (0° = sa severa, 90° = sa istoka); strelica pokazuje pravac <strong>KA</strong> kom duva. Ovo <strong>nije</strong> putanja oblaka.',
+      hGzzjz: "Vanredna GZZJZ mesta (24h uzorci)",
+      gzzjzIntro:
+        "Odvojeno od redovnih SEPA stanica. Tačne WGS84 koordinate i laboratorijski standard nisu objavljeni u javnim saopštenjima (Inf. br. 1–11).",
+      gzzjzCoordsLineHtml:
+        "Koordinate WGS84 verifikovane: <strong>NE</strong> (približan centroid naselja).",
+      gzzjzLinkByNum: (num) => `Zvanično saopštenje (Inf. br. ${num})`,
+      gzzjzLinkFallback: (n) => `Zvanično saopštenje #${n}`,
+      gzzjzCopy: null, // use bundle Serbian text directly
+      hProv: "Poreklo podataka (provenance)",
+      provRows: (prov) => [
+        [
+          "SEPA snapshot",
+          `${prov.sepa_snapshot_id} · <a href="https://opendata.kosava.cloud/" target="_blank" rel="noopener noreferrer">opendata.kosava.cloud</a>`,
+        ],
+        [
+          "ZIP SHA-256",
+          `<code>${prov.sepa_source_zip_sha256.slice(0, 16)}…</code> · preliminary`,
+        ],
+        [
+          "SEPA licenca",
+          "Open Data License (Zakon o e-upravi RS, čl. 26 — ekv. CC BY)",
+        ],
+        [
+          "Meteorologija",
+          "LYBE METAR (IEM/NOAA); ECMWF IFS &amp; ERA5 (Open-Meteo API, CC BY 4.0 / Copernicus C3S)",
+        ],
+        [
+          "GZZJZ saopštenja",
+          `${prov.gzzjz_reports_count} (Inf. br. 1–11, <a href="https://www.zdravlje.org.rs/" target="_blank" rel="noopener noreferrer">zdravlje.org.rs</a>)`,
+        ],
+        [
+          "Geografska podloga",
+          "Lokalni vektorski izvod — &copy; OpenStreetMap contributors (ODbL), 0 eksternih tile zahteva",
+        ],
+        [
+          "Formaldehid u SEPA",
+          prov.formaldehyde_in_sepa_api
+            ? "DA"
+            : "<strong>NE (odsutan u API rečniku)</strong>",
+        ],
+      ],
+      footer:
+        "VolMax Studio Lab · ENV-03 istraživački prototip (statični arhiv) · Nema animacije oblaka niti prostorne interpolacije koncentracija · Za zvanična uputstva obratite se SEPA i GZZJZ Beograd.",
+      fetchErrHtml: (err) =>
+        `Greška pri učitavanju data/baric_bundle.json (${err}). Osvežite stranicu ili pokrenite lokalno preko HTTP servera (<code>python3 -m http.server 8765</code>).`,
+      placeNames: null,
+      riverNames: null,
+    },
+    en: {
+      pageTitle:
+        "VolMax ENV-03 — Barič: Public Air Measurements, Meteorology & Data Gaps",
+      appTitle:
+        "VolMax ENV-03 · Barič — Map of Public Measurements, Provenance & Gaps",
+      appSubtitleHtml:
+        'Research prototype · SEPA HVD snapshot <code>20261219010618</code> (Nov 19 – Dec 19, 2026 UTC) · <strong>No plume dispersion model</strong>',
+      statusBadge: "PRELIMINARY DATA · NOT QA/QC",
+      disclaimerHtml:
+        '<strong>Limitation:</strong> Preliminary data / Research prototype — <strong>NOT a plume dispersion model</strong>, <strong>NOT a health-safety assessment</strong>, and <strong>DOES NOT replace official guidance from SEPA or GZZJZ</strong>. Formaldehyde is absent from the regular SEPA API. Exact coordinates of ad-hoc GZZJZ sampling sites were not published in public notices.',
+      lblParam: "Parameter:",
+      lblMeteo: "Wind source:",
+      meteoOptions: {
+        lybe_metar_measured: "LYBE METAR (measured, ~19.4 km NNE)",
+        ecmwf_ifs_nwp: "ECMWF IFS (NWP model, ~9 km)",
+        era5_reanalysis: "ERA5 (reanalysis, ends Dec 13 23:00Z)",
+      },
+      lblNearby: "Nearby Belgrade stations (≤25 km)",
+      lblGzzjz: "Ad-hoc GZZJZ sites (unverified coords.)",
+      lblBasemap: "Basemap (Sava, Danube, roads)",
+      mapAria: "Map of SEPA air-quality monitoring stations around Barič",
+      legSepaHtml: '<i class="dot dot-sepa"></i> SEPA station (preliminary)',
+      legMissingHtml: '<i class="dot dot-missing"></i> Missing hour (null)',
+      legBaricHtml: '<i class="dot dot-baric"></i> Barič (approx. zone centroid)',
+      legGzzjzHtml: '<i class="dot dot-gzzjz"></i> GZZJZ ad-hoc (approx. settlement)',
+      basemapAttribHtml:
+        'Local vector basemap (Sava, Danube, roads, settlements): &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL) · 0 external tile requests.',
+      btnPre: "Before date (Dec 11 12 CET)",
+      btnIncident: "Event date (Dec 12 00 CET)",
+      btnPost: "After date (Dec 13 12 CET)",
+      btnPlay: "▶ Play",
+      btnPause: "⏸ Pause",
+      incidentBandTitle:
+        "Dec 12, 2026 CET (Dec 11 23:00Z – Dec 12 23:00Z): event date — intraday status unestablished",
+      sliderAria: "Time slider in UTC hours",
+      axisMid: "Dec 12, 2026 CET (amber band: intraday status unestablished)",
+      chartTitleDefault: "Selected station time series",
+      chartNotMeasured: (name, param) =>
+        `${name} · ${param} (not measured at this station)`,
+      chartNoDataBody: "No measurements for the selected parameter at this station.",
+      chartSeriesTitle: (name, id, param, unit, miss, total) =>
+        `${name} (ID ${id}) · ${param} [${unit}] · missing ${miss}/${total} h`,
+      chartNote:
+        "Grey bands = missing hours (null) · Amber band = Dec 12, 2026 CET (Dec 11 23:00Z – Dec 12 23:00Z, exact event hour unverified)",
+      chartAria: "Time series of the selected SEPA station",
+      chartEventTick: "Dec 12 CET",
+      baricTag: "Barič (approx. zone)",
+      approxSuffix: "(approx.)",
+      canvasNoticeOn:
+        "Station locations from stations.csv · No interpolation · Local basemap (© OpenStreetMap contributors)",
+      canvasNoticeOff:
+        "Station locations from stations.csv · No interpolation · Offline coordinate grid",
+      hStation: "Selected SEPA station",
+      lblStationSelect: "Select station (keyboard):",
+      stationSelectAria: "Select SEPA monitoring station",
+      grpRegOpt: "Reg.",
+      grpBgOpt: "BG≤25km",
+      stLabels: {
+        station: "Station",
+        municipality: "Municipality / group",
+        coords: "Coordinates",
+        paramHour: "Parameter / hour",
+        time: "Time",
+        missing30d: "Missing in 30d",
+        source: "Source",
+        status: "Data status",
+      },
+      stGroupReg: "Regional 5",
+      stGroupBg: "Belgrade ≤25 km",
+      stDistSuffix: (km) => `(~${km} km from approx. Barič zone)`,
+      stNotMeasured: "Not measured at station",
+      stNullHour: "null (missing hour)",
+      stSourceVal: "SEPA HVD Open Data (CC BY equiv.)",
+      stStatusHtml: "<strong>preliminary (unverified)</strong>",
+      hMeteo: "Wind & meteorology (separate layer)",
+      compassAria: "Wind direction compass",
+      era5LagPill:
+        "ERA5 latency: data missing (null) after 2026-12-13 23:00Z",
+      meteoLabels: {
+        lybe_metar_measured:
+          "LYBE METAR (measured, ~19.4 km NNE of Barič)",
+        ecmwf_ifs_nwp: "ECMWF IFS (NWP model, ~9 km grid)",
+        era5_reanalysis:
+          "ERA5 (reanalysis, ~25–31 km; ends 2026-12-13 23:00Z)",
+      },
+      windLabel: "Wind",
+      dirFromLabel: "dir FROM",
+      tempLabel: "Temp",
+      rhLabel: "RH",
+      meteoNoteHtml:
+        'Meteorological convention: the listed angle is the direction the wind blows <strong>FROM</strong> (0° = from North, 90° = from East); the arrow points where it blows <strong>TO</strong>. This is <strong>not</strong> a plume trajectory.',
+      hGzzjz: "Ad-hoc GZZJZ sites (24h samples)",
+      gzzjzIntro:
+        "Separate from regular SEPA stations. Exact WGS84 coordinates and analytical standards were not published in public notices (Reports #1–#11).",
+      gzzjzCoordsLineHtml:
+        "WGS84 coordinates verified: <strong>NO</strong> (approximate settlement centroid).",
+      gzzjzLinkByNum: (num) => `Official notice (Report #${num})`,
+      gzzjzLinkFallback: (n) => `Official notice #${n}`,
+      gzzjzCopy: {
+        "GZZJZ-MM1": {
+          label: "MM1: Mala Moštanica — Restoran Duboko",
+          summary:
+            "Formaldehyde, acrolein, and benzene were not detected in published results (Reports #5, #10, #11). NO2, PM10, Pb, As, Ni, Cd, and benzo(a)pyrene were described as typical for the area.",
+        },
+        "GZZJZ-MM2": {
+          label: "MM2: Mala Moštanica — near A1 repeater",
+          summary:
+            "Sampling was interrupted repeatedly (first after 7 h in Report #5) due to power outages — insufficient air volume for laboratory analysis.",
+        },
+        "GZZJZ-MM3": {
+          label: "MM3: Mislođin — near transformer substation",
+          summary:
+            "24h formaldehyde (MAC = 100 µg/m³): #5 (Dec 13): 121.1 µg/m³ | #6 (Dec 14): 106.2 µg/m³ | #7 (Dec 15): 24.9 µg/m³ | #8 (Dec 16): 10.3 µg/m³ | #10 (Dec 17): 28.7 µg/m³ | #11 (Dec 18): 17.0 µg/m³. Analytical method not specified in notices.",
+        },
+        "GZZJZ-MM4": {
+          label: "MM4: FK Radnički Obrenovac stadium",
+          summary:
+            "Sampling from Dec 15, 2026: formaldehyde, acrolein, and benzene were not detected in published results (Reports #8, #10, #11).",
+        },
+      },
+      hProv: "Data provenance",
+      provRows: (prov) => [
+        [
+          "SEPA snapshot",
+          `${prov.sepa_snapshot_id} · <a href="https://opendata.kosava.cloud/" target="_blank" rel="noopener noreferrer">opendata.kosava.cloud</a>`,
+        ],
+        [
+          "ZIP SHA-256",
+          `<code>${prov.sepa_source_zip_sha256.slice(0, 16)}…</code> · preliminary`,
+        ],
+        [
+          "SEPA license",
+          "Open Data License (Serbia e-Government Law, Art. 26 — CC BY equiv.)",
+        ],
+        [
+          "Meteorology",
+          "LYBE METAR (IEM/NOAA); ECMWF IFS &amp; ERA5 (Open-Meteo API, CC BY 4.0 / Copernicus C3S)",
+        ],
+        [
+          "GZZJZ notices",
+          `${prov.gzzjz_reports_count} (Reports #1–#11, <a href="https://www.zdravlje.org.rs/" target="_blank" rel="noopener noreferrer">zdravlje.org.rs</a>)`,
+        ],
+        [
+          "Basemap",
+          "Local vector extract — &copy; OpenStreetMap contributors (ODbL), 0 external tile requests",
+        ],
+        [
+          "Formaldehyde in SEPA",
+          prov.formaldehyde_in_sepa_api
+            ? "YES"
+            : "<strong>NO (absent from API dictionary)</strong>",
+        ],
+      ],
+      footer:
+        "VolMax Studio Lab · ENV-03 research prototype (static archive) · No plume animation or spatial concentration interpolation · For official guidance, consult SEPA and GZZJZ Belgrade.",
+      fetchErrHtml: (err) =>
+        `Failed to load data/baric_bundle.json (${err}). Refresh the page or serve locally via HTTP (<code>python3 -m http.server 8765</code>).`,
+      placeNames: {
+        Beograd: "Belgrade",
+        "Novi Beograd": "New Belgrade",
+      },
+      riverNames: {
+        Dunav: "Danube",
+      },
+    },
+  };
+
+  function resolveInitialLang() {
+    try {
+      const q = new URLSearchParams(window.location.search).get("lang");
+      if (q === "en" || q === "sr") return q;
+    } catch (_) {}
+    try {
+      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === "en" || saved === "sr") return saved;
+    } catch (_) {}
+    return "sr";
+  }
+
+  function t() {
+    return I18N[state.lang === "en" ? "en" : "sr"];
+  }
+
   const state = {
+    lang: resolveInitialLang(),
     bundle: null,
     basemap: null,
+    selectsPopulated: false,
     param: "PM2.5",
     meteoKey: "lybe_metar_measured",
     hourIdx: 0,
@@ -70,6 +406,33 @@
     playTimer: null,
     hitTargets: [],
   };
+
+  const langSrBtn = document.getElementById("langSr");
+  const langEnBtn = document.getElementById("langEn");
+  const appTitleEl = document.getElementById("appTitle");
+  const appSubtitleEl = document.getElementById("appSubtitle");
+  const statusBadgeEl = document.getElementById("statusBadge");
+  const disclaimerBannerEl = document.getElementById("disclaimerBanner");
+  const lblParamEl = document.getElementById("lblParam");
+  const lblMeteoEl = document.getElementById("lblMeteo");
+  const lblNearbyEl = document.getElementById("lblNearby");
+  const lblGzzjzEl = document.getElementById("lblGzzjz");
+  const lblBasemapEl = document.getElementById("lblBasemap");
+  const legSepaEl = document.getElementById("legSepa");
+  const legMissingEl = document.getElementById("legMissing");
+  const legBaricEl = document.getElementById("legBaric");
+  const legGzzjzEl = document.getElementById("legGzzjz");
+  const axisMidEl = document.getElementById("axisMid");
+  const chartNoteEl = document.getElementById("chartNote");
+  const hStationEl = document.getElementById("hStation");
+  const lblStationSelectEl = document.getElementById("lblStationSelect");
+  const hMeteoEl = document.getElementById("hMeteo");
+  const windCompassEl = document.getElementById("windCompass");
+  const meteoNoteEl = document.getElementById("meteoNote");
+  const hGzzjzEl = document.getElementById("hGzzjz");
+  const gzzjzIntroEl = document.getElementById("gzzjzIntro");
+  const hProvEl = document.getElementById("hProv");
+  const appFooterEl = document.getElementById("appFooter");
 
   const mapCanvas = document.getElementById("mapCanvas");
   const mctx = mapCanvas.getContext("2d");
@@ -229,13 +592,15 @@
     }
 
     // 4. River labels
+    const langDict = t();
     if (bm.river_labels && bm.river_labels.length) {
       mctx.font = "italic 10px Inter, sans-serif";
       mctx.textAlign = "center";
       mctx.fillStyle = "rgba(37,99,235,0.85)";
       for (const rl of bm.river_labels) {
         const p = project(rl.lat, rl.lon);
-        mctx.fillText(rl.name, p.x, p.y - 4);
+        const rName = (langDict.riverNames && langDict.riverNames[rl.name]) || rl.name;
+        mctx.fillText(rName, p.x, p.y - 4);
       }
     }
 
@@ -256,7 +621,8 @@
           mctx.font = "8.5px Inter, sans-serif";
           mctx.fillStyle = "#64748b";
         }
-        mctx.fillText(pl.name, p.x, p.y + 3);
+        const pName = (langDict.placeNames && langDict.placeNames[pl.name]) || pl.name;
+        mctx.fillText(pName, p.x, p.y + 3);
       }
     }
 
@@ -323,7 +689,8 @@
     mctx.lineWidth = 1.5;
     mctx.strokeRect(-6, -6, 12, 12);
     mctx.restore();
-    drawTag("Barič (pribl. zona)", bp.x + 6, bp.y - 15, "#7f1d1d", "bold 11px Inter, sans-serif", "center");
+    const langDict = t();
+    drawTag(langDict.baricTag, bp.x + 6, bp.y - 15, "#7f1d1d", "bold 11px Inter, sans-serif", "center");
 
     // Optional GZZJZ extraordinary points (approximate settlement centroids only)
     if (state.showGzzjz) {
@@ -353,7 +720,7 @@
         mctx.restore();
 
         const [ox, oy, al] = gOffsets[gp.id] || [12, -8, "left"];
-        drawTag(gp.id + " (pribl.)", pt.x + ox, pt.y + oy, "#5b21b6", "10px Inter, sans-serif", al);
+        drawTag(`${gp.id} ${langDict.approxSuffix}`, pt.x + ox, pt.y + oy, "#5b21b6", "10px Inter, sans-serif", al);
       });
     }
 
@@ -402,9 +769,7 @@
     });
 
     // Corner notice inside canvas
-    const noticeText = `Lokacije iz stations.csv · Bez interpolacije · ${
-      basemapActive ? "Lokalna podloga (© OpenStreetMap contributors)" : "Offline koordinatna mreža"
-    }`;
+    const noticeText = basemapActive ? langDict.canvasNoticeOn : langDict.canvasNoticeOff;
     mctx.font = "10.5px Inter, sans-serif";
     const noticeW = Math.min(mapCanvas.width - 16, mctx.measureText(noticeText).width + 14);
     mctx.fillStyle = "rgba(255,255,255,0.9)";
@@ -424,18 +789,19 @@
     tctx.fillStyle = "#f8fafc";
     tctx.fillRect(0, 0, w, h);
 
+    const langDict = t();
     if (!st || !st.series[state.param]) {
-      chartTitle.textContent = `${st ? st.station_name : "—"} · ${state.param} (nije mereno na ovoj stanici)`;
+      chartTitle.textContent = langDict.chartNotMeasured(st ? st.station_name : "—", state.param);
       tctx.fillStyle = "#64748b";
       tctx.font = "12px Inter, sans-serif";
-      tctx.fillText("Nema merenja za izabrani parametar na ovoj stanici.", padL + 10, h / 2);
+      tctx.fillText(langDict.chartNoDataBody, padL + 10, h / 2);
       return;
     }
 
     const arr = st.series[state.param];
     const n = arr.length;
     const unit = unitFor(state.param);
-    chartTitle.textContent = `${st.station_name} (ID ${st.station_id}) · ${state.param} [${unit}] · nedostaje ${st.missing_hours[state.param]}/${n} h`;
+    chartTitle.textContent = langDict.chartSeriesTitle(st.station_name, st.station_id, state.param, unit, st.missing_hours[state.param], n);
 
     let maxV = 1;
     for (const v of arr) {
@@ -526,7 +892,7 @@
     tctx.fillStyle = "#475569";
     tctx.font = "10px ui-monospace, monospace";
     tctx.fillText(state.bundle.timeline_utc[0].slice(0, 10), padL, h - 6);
-    tctx.fillText("12.12 CET", evX0 - 16, h - 6);
+    tctx.fillText(langDict.chartEventTick, evX0 - 16, h - 6);
     tctx.fillText(state.bundle.timeline_utc[n - 1].slice(0, 10), w - padR - 62, h - 6);
   }
 
@@ -538,9 +904,10 @@
   }
 
   function renderPanels() {
+    const langDict = t();
     const tStr = state.bundle.timeline_utc[state.hourIdx];
     currentTimeLabel.textContent = formatUtcAndCet(tStr);
-    const phase = classifyIncidentPhase(tStr);
+    const phase = classifyIncidentPhase(tStr, state.lang);
     phaseBadge.textContent = phase.label;
     phaseBadge.className = "phase-badge " + phase.cssClass;
 
@@ -554,16 +921,17 @@
       const val = arr ? arr[state.hourIdx] : undefined;
       const miss = arr ? st.missing_hours[state.param] : state.bundle.timeline_utc.length;
       const unit = unitFor(state.param);
-      const valTxt = val === undefined ? "Nije mereno na stanici" : val === null ? "null (nedostaje sat)" : `${val} ${unit}`;
+      const valTxt = val === undefined ? langDict.stNotMeasured : val === null ? langDict.stNullHour : `${val} ${unit}`;
+      const sl = langDict.stLabels;
       stationMeta.innerHTML = [
-        ["Stanica", `${st.station_name} (ID ${st.station_id})`],
-        ["Opština / mreža", `${st.municipality} · ${st.group === "regional_5" ? "Regionalnih 5" : "BG ≤25 km"}`],
-        ["Koordinate", `${st.lat.toFixed(5)}°N, ${st.lon.toFixed(5)}°E (~${st.dist_to_baric_km} km od pribl. zone Bariča)`],
-        ["Parametar / sat", `${state.param}: <strong>${valTxt}</strong>`],
-        ["Vreme", formatUtcAndCet(tStr)],
-        ["Nedostaje u 30d", `${miss} / ${state.bundle.timeline_utc.length} h`],
-        ["Izvor", "SEPA HVD Open Data (CC BY equiv.)"],
-        ["Status podatka", "<strong>preliminary (neverifikovano)</strong>"],
+        [sl.station, `${st.station_name} (ID ${st.station_id})`],
+        [sl.municipality, `${st.municipality} · ${st.group === "regional_5" ? langDict.stGroupReg : langDict.stGroupBg}`],
+        [sl.coords, `${st.lat.toFixed(5)}°N, ${st.lon.toFixed(5)}°E ${langDict.stDistSuffix(st.dist_to_baric_km)}`],
+        [sl.paramHour, `${state.param}: <strong>${valTxt}</strong>`],
+        [sl.time, formatUtcAndCet(tStr)],
+        [sl.missing30d, `${miss} / ${state.bundle.timeline_utc.length} h`],
+        [sl.source, langDict.stSourceVal],
+        [sl.status, langDict.stStatusHtml],
       ]
         .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
         .join("");
@@ -596,13 +964,73 @@
       windNoData.setAttribute("visibility", "visible");
       windNoData.style.display = "";
     }
+    const metLabel = (langDict.meteoLabels && langDict.meteoLabels[state.meteoKey]) || met.label;
     meteoReadout.innerHTML =
-      `<div><strong>${met.label}</strong></div>` +
-      `<div>Vetar: ${ws === null ? "null" : ws + " m/s"} · smer odakle: ${wd === null ? "null" : wd + "°"}</div>` +
-      `<div>Temp: ${tmp === null ? "null" : tmp + " °C"} · RH: ${rh === null ? "null" : rh + " %"}</div>`;
+      `<div><strong>${metLabel}</strong></div>` +
+      `<div>${langDict.windLabel}: ${ws === null ? "null" : ws + " m/s"} · ${langDict.dirFromLabel}: ${wd === null ? "null" : wd + "°"}</div>` +
+      `<div>${langDict.tempLabel}: ${tmp === null ? "null" : tmp + " °C"} · ${langDict.rhLabel}: ${rh === null ? "null" : rh + " %"}</div>`;
   }
 
-  function renderStatic() {
+  function applyStaticTranslations() {
+    const langDict = t();
+    const isEn = state.lang === "en";
+    document.documentElement.lang = isEn ? "en" : "sr";
+    document.title = langDict.pageTitle;
+
+    if (langSrBtn) {
+      langSrBtn.classList.toggle("active", !isEn);
+      langSrBtn.setAttribute("aria-pressed", String(!isEn));
+    }
+    if (langEnBtn) {
+      langEnBtn.classList.toggle("active", isEn);
+      langEnBtn.setAttribute("aria-pressed", String(isEn));
+    }
+
+    if (appTitleEl) appTitleEl.textContent = langDict.appTitle;
+    if (appSubtitleEl) appSubtitleEl.innerHTML = langDict.appSubtitleHtml;
+    if (statusBadgeEl) statusBadgeEl.textContent = langDict.statusBadge;
+    if (disclaimerBannerEl) disclaimerBannerEl.innerHTML = langDict.disclaimerHtml;
+    if (lblParamEl) lblParamEl.textContent = langDict.lblParam;
+    if (lblMeteoEl) lblMeteoEl.textContent = langDict.lblMeteo;
+    Array.from(meteoSelect.options).forEach((opt) => {
+      if (langDict.meteoOptions[opt.value]) {
+        opt.textContent = langDict.meteoOptions[opt.value];
+      }
+    });
+    if (lblNearbyEl) lblNearbyEl.textContent = langDict.lblNearby;
+    if (lblGzzjzEl) lblGzzjzEl.textContent = langDict.lblGzzjz;
+    if (lblBasemapEl) lblBasemapEl.textContent = langDict.lblBasemap;
+    mapCanvas.setAttribute("aria-label", langDict.mapAria);
+    if (legSepaEl) legSepaEl.innerHTML = langDict.legSepaHtml;
+    if (legMissingEl) legMissingEl.innerHTML = langDict.legMissingHtml;
+    if (legBaricEl) legBaricEl.innerHTML = langDict.legBaricHtml;
+    if (legGzzjzEl) legGzzjzEl.innerHTML = langDict.legGzzjzHtml;
+    if (basemapAttrib) basemapAttrib.innerHTML = langDict.basemapAttribHtml;
+    btnPre.textContent = langDict.btnPre;
+    btnIncident.textContent = langDict.btnIncident;
+    btnPost.textContent = langDict.btnPost;
+    btnPlay.textContent = state.playing ? langDict.btnPause : langDict.btnPlay;
+    incidentBand.setAttribute("title", langDict.incidentBandTitle);
+    timeSlider.setAttribute("aria-label", langDict.sliderAria);
+    if (axisMidEl) axisMidEl.textContent = langDict.axisMid;
+    if (!state.bundle) chartTitle.textContent = langDict.chartTitleDefault;
+    if (chartNoteEl) chartNoteEl.textContent = langDict.chartNote;
+    tsCanvas.setAttribute("aria-label", langDict.chartAria);
+    if (hStationEl) hStationEl.textContent = langDict.hStation;
+    if (lblStationSelectEl) lblStationSelectEl.textContent = langDict.lblStationSelect;
+    stationSelect.setAttribute("aria-label", langDict.stationSelectAria);
+    if (hMeteoEl) hMeteoEl.textContent = langDict.hMeteo;
+    if (windCompassEl) windCompassEl.setAttribute("aria-label", langDict.compassAria);
+    era5LagPill.textContent = langDict.era5LagPill;
+    if (meteoNoteEl) meteoNoteEl.innerHTML = langDict.meteoNoteHtml;
+    if (hGzzjzEl) hGzzjzEl.textContent = langDict.hGzzjz;
+    if (gzzjzIntroEl) gzzjzIntroEl.textContent = langDict.gzzjzIntro;
+    if (hProvEl) hProvEl.textContent = langDict.hProv;
+    if (appFooterEl) appFooterEl.textContent = langDict.footer;
+  }
+
+  function populateSelectsOnce() {
+    if (state.selectsPopulated || !state.bundle) return;
     state.bundle.parameters.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.code;
@@ -614,41 +1042,52 @@
     state.bundle.stations.forEach((st) => {
       const opt = document.createElement("option");
       opt.value = st.station_id;
-      const grpLbl = st.group === "regional_5" ? "Reg." : "BG≤25km";
-      opt.textContent = `[${grpLbl}] ${st.station_name} (ID ${st.station_id})`;
       stationSelect.appendChild(opt);
     });
     stationSelect.value = state.selectedStationId;
+    state.selectsPopulated = true;
+  }
+
+  function renderStatic() {
+    populateSelectsOnce();
+    const langDict = t();
+
+    // Update station option group prefixes in-place without duplicating <option> nodes
+    Array.from(stationSelect.options).forEach((opt) => {
+      const st = state.bundle.stations.find((s) => s.station_id === opt.value);
+      if (st) {
+        const grpLbl = st.group === "regional_5" ? langDict.grpRegOpt : langDict.grpBgOpt;
+        opt.textContent = `[${grpLbl}] ${st.station_name} (ID ${st.station_id})`;
+      }
+    });
+    stationSelect.value = state.selectedStationId;
+    paramSelect.value = state.param;
 
     gzzjzList.innerHTML = state.bundle.gzzjz_extraordinary_points
       .map((gp) => {
+        const ov = langDict.gzzjzCopy && langDict.gzzjzCopy[gp.id];
+        const label = ov ? ov.label : gp.label;
+        const summary = ov ? ov.summary : gp.summary;
         const links = (gp.source_urls || [])
           .filter((u) => typeof u === "string" && u.startsWith("https://"))
           .map((u, i) => {
             const m = u.match(/\/(\d+)-informacija(?:-br)?-(\d+)/i);
-            const lbl = m ? `Zvanično saopštenje (Inf. br. ${m[2]})` : `Zvanično saopštenje #${i + 1}`;
+            const lbl = m ? langDict.gzzjzLinkByNum(m[2]) : langDict.gzzjzLinkFallback(i + 1);
             return `<a href="${u}" target="_blank" rel="noopener noreferrer">${lbl}</a>`;
           })
           .join("");
         const linksHtml = links ? `<div class="gzzjz-links">${links}</div>` : "";
         return (
-          `<div class="gzzjz-item"><strong>${gp.label}</strong><div>${gp.summary}</div>` +
-          `<div class="muted">Koordinate WGS84 verifikovane: <strong>NE</strong> (približan centroid naselja).</div>` +
+          `<div class="gzzjz-item"><strong>${label}</strong><div>${summary}</div>` +
+          `<div class="muted">${langDict.gzzjzCoordsLineHtml}</div>` +
           `${linksHtml}</div>`
         );
       })
       .join("");
 
     const prov = state.bundle.provenance;
-    provMeta.innerHTML = [
-      ["SEPA snapshot", `${prov.sepa_snapshot_id} · <a href="https://opendata.kosava.cloud/" target="_blank" rel="noopener noreferrer">opendata.kosava.cloud</a>`],
-      ["ZIP SHA-256", `<code>${prov.sepa_source_zip_sha256.slice(0, 16)}…</code> · preliminary`],
-      ["SEPA licenca", "Open Data License (Zakon o e-upravi RS, čl. 26 — ekv. CC BY)"],
-      ["Meteorologija", "LYBE METAR (IEM/NOAA); ECMWF IFS &amp; ERA5 (Open-Meteo API, CC BY 4.0 / Copernicus C3S)"],
-      ["GZZJZ saopštenja", `${prov.gzzjz_reports_count} (Inf. br. 1–11, <a href="https://www.zdravlje.org.rs/" target="_blank" rel="noopener noreferrer">zdravlje.org.rs</a>)`],
-      ["Geografska podloga", "Lokalni vektorski izvod — &copy; OpenStreetMap contributors (ODbL), 0 eksternih tile zahteva"],
-      ["Formaldehid u SEPA", prov.formaldehyde_in_sepa_api ? "DA" : "<strong>NE (odsutan u API rečniku)</strong>"],
-    ]
+    provMeta.innerHTML = langDict
+      .provRows(prov)
       .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
       .join("");
 
@@ -663,6 +1102,27 @@
     renderPanels();
   }
 
+  function setLanguage(lang, updateUrl = true) {
+    const next = lang === "en" ? "en" : "sr";
+    state.lang = next;
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, next);
+    } catch (_) {}
+    if (updateUrl && window.history && typeof window.history.replaceState === "function") {
+      try {
+        const url = new URL(window.location.href);
+        if (next === "en") url.searchParams.set("lang", "en");
+        else url.searchParams.delete("lang");
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      } catch (_) {}
+    }
+    applyStaticTranslations();
+    if (state.bundle) {
+      renderStatic();
+      updateAll();
+    }
+  }
+
   function setHour(idx) {
     state.hourIdx = Math.max(0, Math.min(state.bundle.timeline_utc.length - 1, idx));
     timeSlider.value = String(state.hourIdx);
@@ -671,12 +1131,14 @@
 
   function stopPlay() {
     state.playing = false;
-    btnPlay.textContent = "▶ Pusti";
+    btnPlay.textContent = t().btnPlay;
     if (state.playTimer) {
       clearInterval(state.playTimer);
       state.playTimer = null;
     }
   }
+
+  applyStaticTranslations();
 
   Promise.all([
     fetch("data/baric_bundle.json").then((r) => {
@@ -702,15 +1164,19 @@
       const widthPct = ((state.eventEndIdx - state.eventStartIdx) / (n - 1)) * 100;
       incidentBand.style.left = `${leftPct}%`;
       incidentBand.style.width = `${Math.max(0.5, widthPct)}%`;
+      applyStaticTranslations();
       renderStatic();
       setHour(state.startupIdx);
     })
     .catch((err) => {
       document.body.insertAdjacentHTML(
         "afterbegin",
-        `<div style="padding:12px;background:#fee2e2;color:#7f1d1d;">Greška pri učitavanju data/baric_bundle.json (${err}). Osvežite stranicu ili pokrenite lokalno preko HTTP servera (<code>python3 -m http.server 8765</code>).</div>`
+        `<div style="padding:12px;background:#fee2e2;color:#7f1d1d;">${t().fetchErrHtml(err)}</div>`
       );
     });
+
+  if (langSrBtn) langSrBtn.addEventListener("click", () => setLanguage("sr", true));
+  if (langEnBtn) langEnBtn.addEventListener("click", () => setLanguage("en", true));
 
   paramSelect.addEventListener("change", () => {
     state.param = paramSelect.value;
@@ -759,7 +1225,7 @@
       stopPlay();
     } else {
       state.playing = true;
-      btnPlay.textContent = "⏸ Pauza";
+      btnPlay.textContent = t().btnPause;
       state.playTimer = setInterval(() => {
         if (state.hourIdx >= state.bundle.timeline_utc.length - 1) {
           stopPlay();

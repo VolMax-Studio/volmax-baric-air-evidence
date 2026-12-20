@@ -15,6 +15,7 @@ Static research viewer exploring preliminary public hourly air-quality measureme
 - **Odvojen sloj meteorologije:** `LYBE METAR` (površinsko merenje ~19,4 km NNE), `ECMWF IFS` (NWP model ~9 km) i `ERA5` (reanaliza koja staje `13.12. 23:00Z`). Strelica prikazuje pravac **KA** kom vetar duva; kada podatak nedostaje, strelica je potpuno skrivena i prikazuje se **`N/A`**.
 - **GZZJZ vanredna mesta (MM1–MM4):** prikazana zasebno sa linkovima ka zvaničnim saopštenjima i upozorenjem da koordinate nisu WGS84 verifikovane.
 - **100% oflajn, 0 eksternih tile zahteva:** lokalna vektorska podloga (`data/basemap_bg_baric.json`, © OpenStreetMap contributors, ODbL 1.0) sa Savom, Dunavom, Kolubarom, glavnim putevima i naseljima učitava se lokalno.
+- **Dvojezični interfejs (`SR | EN`):** podrazumevani jezik je srpski; engleska verzija je dostupna preko prekidača u zaglavlju ili direktnog linka `?lang=en`.
 
 ## Lokalni pregled
 

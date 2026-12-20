@@ -14,13 +14,19 @@
 <body>
   <header class="topbar">
     <div>
-      <h1>VolMax ENV-03 · Barič — mapa javnih merenja, porekla i praznina</h1>
-      <p class="subtitle">Istraživački prototip · SEPA HVD snimak <code>20261219010618</code> (19. nov – 19. dec 2026 UTC) · <strong>Bez modela disperzije oblaka</strong></p>
+      <h1 id="appTitle">VolMax ENV-03 · Barič — mapa javnih merenja, porekla i praznina</h1>
+      <p id="appSubtitle" class="subtitle">Istraživački prototip · SEPA HVD snimak <code>20261219010618</code> (19. nov – 19. dec 2026 UTC) · <strong>Bez modela disperzije oblaka</strong></p>
     </div>
-    <div class="status-badge">PRELIMINARNI PODACI · NIJE QA/QC</div>
+    <div class="topbar-right">
+      <div class="lang-switch" role="group" aria-label="Jezik / Language">
+        <button id="langSr" type="button" data-lang="sr" aria-pressed="true" class="active">SR</button>
+        <button id="langEn" type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <div id="statusBadge" class="status-badge">PRELIMINARNI PODACI · NIJE QA/QC</div>
+    </div>
   </header>
 
-  <div class="disclaimer-banner" role="alert">
+  <div id="disclaimerBanner" class="disclaimer-banner" role="alert">
     <strong>Ograničenje:</strong> Preliminarni podaci / Istraživački prototip — <strong>NIJE model disperzije oblaka</strong>, <strong>NIJE procena zdravstvene bezbednosti</strong> i <strong>NE zamenjuje zvanična uputstva SEPA ili GZZJZ</strong>. Formaldehid nije prisutan u redovnom SEPA API-ju. Tačne koordinate vanrednih GZZJZ tačaka nisu objavljene u saopštenjima.
   </div>
 
@@ -28,11 +34,11 @@
     <section class="map-panel">
       <div class="controls-row">
         <label>
-          Parametar:
+          <span id="lblParam">Parametar:</span>
           <select id="paramSelect"></select>
         </label>
         <label>
-          Izvor vetra:
+          <span id="lblMeteo">Izvor vetra:</span>
           <select id="meteoSelect">
             <option value="lybe_metar_measured">LYBE METAR (mereno, ~19,4 km NNE)</option>
             <option value="ecmwf_ifs_nwp">ECMWF IFS (NWP model, ~9 km)</option>
@@ -40,23 +46,23 @@
           </select>
         </label>
         <label class="checkbox-label">
-          <input type="checkbox" id="toggleNearby"> Okolne BG stanice (&le;25 km)
+          <input type="checkbox" id="toggleNearby"> <span id="lblNearby">Okolne BG stanice (&le;25 km)</span>
         </label>
         <label class="checkbox-label">
-          <input type="checkbox" id="toggleGzzjz"> Vanredna GZZJZ mesta (nepotvrđ. koord.)
+          <input type="checkbox" id="toggleGzzjz"> <span id="lblGzzjz">Vanredna GZZJZ mesta (nepotvrđ. koord.)</span>
         </label>
         <label class="checkbox-label">
-          <input type="checkbox" id="toggleBasemap" checked> Geografska podloga (Sava, Dunav, putevi)
+          <input type="checkbox" id="toggleBasemap" checked> <span id="lblBasemap">Geografska podloga (Sava, Dunav, putevi)</span>
         </label>
       </div>
 
       <div class="map-wrap">
         <canvas id="mapCanvas" width="840" height="520" aria-label="Mapa SEPA mernih stanica u okolini Bariča"></canvas>
         <div class="map-legend">
-          <span><i class="dot dot-sepa"></i> SEPA stanica (preliminarno)</span>
-          <span><i class="dot dot-missing"></i> Nedostajući sat (null)</span>
-          <span><i class="dot dot-baric"></i> Barič (pribl. centroid zone)</span>
-          <span><i class="dot dot-gzzjz"></i> GZZJZ vanredno (pribl. naselje)</span>
+          <span id="legSepa"><i class="dot dot-sepa"></i> SEPA stanica (preliminarno)</span>
+          <span id="legMissing"><i class="dot dot-missing"></i> Nedostajući sat (null)</span>
+          <span id="legBaric"><i class="dot dot-baric"></i> Barič (pribl. centroid zone)</span>
+          <span id="legGzzjz"><i class="dot dot-gzzjz"></i> GZZJZ vanredno (pribl. naselje)</span>
         </div>
         <div id="basemapAttrib" class="osm-attrib">
           Lokalna vektorska podloga (Sava, Dunav, putevi, naselja): &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL) · 0 eksternih tile zahteva.
@@ -80,7 +86,7 @@
         </div>
         <div class="timeline-axis">
           <span>2026-11-19 02:00Z</span>
-          <span>12.12.2026 CET (žuta traka: unutardnevni status neutvrđen)</span>
+          <span id="axisMid">12.12.2026 CET (žuta traka: unutardnevni status neutvrđen)</span>
           <span>2026-12-19 00:00Z</span>
         </div>
       </div>
@@ -88,7 +94,7 @@
       <div class="chart-box">
         <div class="chart-head">
           <span id="chartTitle">Vremenska serija izabrane stanice</span>
-          <span class="chart-note">Sive trake = nedostajući sati (null) · Žuta traka = 12.12.2026 CET (11.12. 23:00Z – 12.12. 23:00Z, tačan sat događaja neutvrđen)</span>
+          <span id="chartNote" class="chart-note">Sive trake = nedostajući sati (null) · Žuta traka = 12.12.2026 CET (11.12. 23:00Z – 12.12. 23:00Z, tačan sat događaja neutvrđen)</span>
         </div>
         <canvas id="tsCanvas" width="840" height="190" aria-label="Vremenska serija izabrane SEPA stanice"></canvas>
       </div>
@@ -96,16 +102,16 @@
 
     <aside class="side-panel">
       <div class="card" id="stationCard">
-        <h2>Izabrana SEPA stanica</h2>
+        <h2 id="hStation">Izabrana SEPA stanica</h2>
         <label class="station-select-row">
-          <span>Izbor stanice (tastatura):</span>
+          <span id="lblStationSelect">Izbor stanice (tastatura):</span>
           <select id="stationSelect" aria-label="Izbor SEPA merne stanice"></select>
         </label>
         <dl id="stationMeta" class="meta-grid" aria-live="polite"></dl>
       </div>
 
       <div class="card" id="meteoCard">
-        <h2>Vetar i meteorologija (odvojen sloj)</h2>
+        <h2 id="hMeteo">Vetar i meteorologija (odvojen sloj)</h2>
         <div class="wind-row">
           <svg id="windCompass" width="76" height="76" viewBox="0 0 76 76" aria-label="Kompas smera vetra">
             <circle cx="38" cy="38" r="33" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
@@ -132,19 +138,19 @@
       </div>
 
       <div class="card" id="gzzjzCard">
-        <h2>Vanredna GZZJZ mesta (24h uzorci)</h2>
-        <p class="small muted">Odvojeno od redovnih SEPA stanica. Tačne WGS84 koordinate i laboratorijski standard nisu objavljeni u javnim saopštenjima (Inf. br. 1–11).</p>
+        <h2 id="hGzzjz">Vanredna GZZJZ mesta (24h uzorci)</h2>
+        <p id="gzzjzIntro" class="small muted">Odvojeno od redovnih SEPA stanica. Tačne WGS84 koordinate i laboratorijski standard nisu objavljeni u javnim saopštenjima (Inf. br. 1–11).</p>
         <div id="gzzjzList" class="gzzjz-list"></div>
       </div>
 
       <div class="card">
-        <h2>Poreklo podataka (provenance)</h2>
+        <h2 id="hProv">Poreklo podataka (provenance)</h2>
         <dl id="provMeta" class="meta-grid small"></dl>
       </div>
     </aside>
   </main>
 
-  <footer class="footer">
+  <footer id="appFooter" class="footer">
     VolMax Studio Lab · ENV-03 istraživački prototip (statični arhiv) · Nema animacije oblaka niti prostorne interpolacije koncentracija · Za zvanična uputstva obratite se SEPA i GZZJZ Beograd.
   </footer>
 
