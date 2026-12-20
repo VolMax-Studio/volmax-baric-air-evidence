@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="VolMax ENV-03 Barič — istraživački pregled preliminarnih javnih merenja SEPA (19.11–19.12.2026), odvojenih meteoroloških izvora i GZZJZ saopštenja. Nije model disperzije niti procena zdravstvene bezbednosti.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="VolMax ENV-03 — Barič: pregled javnih merenja, meteorologije i praznina">
+  <meta property="og:description" content="Istraživački pregled preliminarnih javnih merenja SEPA (19.11–19.12.2026), odvojenih meteoroloških izvora i GZZJZ saopštenja. Bez modela disperzije i bez zdravstvene procene.">
+  <title>VolMax ENV-03 — Barič: pregled javnih merenja, meteorologije i praznina</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>VolMax ENV-03 · Barič — mapa javnih merenja, porekla i praznina</h1>
+      <p class="subtitle">Istraživački prototip · SEPA HVD snimak <code>20261219010618</code> (19. nov – 19. dec 2026 UTC) · <strong>Bez modela disperzije oblaka</strong></p>
+    </div>
+    <div class="status-badge">PRELIMINARNI PODACI · NIJE QA/QC</div>
+  </header>
+
+  <div class="disclaimer-banner" role="alert">
+    <strong>Ograničenje:</strong> Preliminarni podaci / Istraživački prototip — <strong>NIJE model disperzije oblaka</strong>, <strong>NIJE procena zdravstvene bezbednosti</strong> i <strong>NE zamenjuje zvanična uputstva SEPA ili GZZJZ</strong>. Formaldehid nije prisutan u redovnom SEPA API-ju. Tačne koordinate vanrednih GZZJZ tačaka nisu objavljene u saopštenjima.
+  </div>
+
+  <main class="layout">
+    <section class="map-panel">
+      <div class="controls-row">
+        <label>
+          Parametar:
+          <select id="paramSelect"></select>
+        </label>
+        <label>
+          Izvor vetra:
+          <select id="meteoSelect">
+            <option value="lybe_metar_measured">LYBE METAR (mereno, ~19,4 km NNE)</option>
+            <option value="ecmwf_ifs_nwp">ECMWF IFS (NWP model, ~9 km)</option>
+            <option value="era5_reanalysis">ERA5 (reanaliza, prestaje 13.12. 23:00Z)</option>
+          </select>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="toggleNearby"> Okolne BG stanice (&le;25 km)
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="toggleGzzjz"> Vanredna GZZJZ mesta (nepotvrđ. koord.)
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="toggleOsmTiles"> OSM pozadina (zahteva internet)
+        </label>
+      </div>
+
+      <div class="map-wrap">
+        <canvas id="mapCanvas" width="840" height="520" aria-label="Mapa SEPA mernih stanica u okolini Bariča"></canvas>
+        <div class="map-legend">
+          <span><i class="dot dot-sepa"></i> SEPA stanica (preliminarno)</span>
+          <span><i class="dot dot-missing"></i> Nedostajući sat (null)</span>
+          <span><i class="dot dot-baric"></i> Barič (pribl. centroid zone)</span>
+          <span><i class="dot dot-gzzjz"></i> GZZJZ vanredno (pribl. naselje)</span>
+        </div>
+        <div id="osmAttrib" class="osm-attrib" hidden>
+          Pozadinska mapa: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL).
+        </div>
+      </div>
+
+      <div class="timeline-box">
+        <div class="timeline-top">
+          <span id="currentTimeLabel" class="mono" aria-live="polite">—</span>
+          <span id="phaseBadge" class="phase-badge pre" aria-live="polite">—</span>
+          <div class="timeline-btns">
+            <button id="btnPre" type="button">Pre datuma (11.12. 12 CET)</button>
+            <button id="btnIncident" type="button">Datum događaja (12.12. 00 CET)</button>
+            <button id="btnPost" type="button">Posle datuma (13.12. 12 CET)</button>
+            <button id="btnPlay" type="button">&#9654; Pusti</button>
+          </div>
+        </div>
+        <div class="slider-wrap">
+          <div id="incidentBand" class="incident-band" title="12.12.2026 CET (11.12. 23:00Z – 12.12. 23:00Z): datum događaja — unutardnevni status neutvrđen"></div>
+          <input type="range" id="timeSlider" min="0" max="718" value="540" aria-label="Vremenski klizač u UTC satima">
+        </div>
+        <div class="timeline-axis">
+          <span>2026-11-19 02:00Z</span>
+          <span>12.12.2026 CET (žuta traka: unutardnevni status neutvrđen)</span>
+          <span>2026-12-19 00:00Z</span>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-head">
+          <span id="chartTitle">Vremenska serija izabrane stanice</span>
+          <span class="chart-note">Sive trake = nedostajući sati (null) · Žuta traka = 12.12.2026 CET (11.12. 23:00Z – 12.12. 23:00Z, tačan sat događaja neutvrđen)</span>
+        </div>
+        <canvas id="tsCanvas" width="840" height="190" aria-label="Vremenska serija izabrane SEPA stanice"></canvas>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <div class="card" id="stationCard">
+        <h2>Izabrana SEPA stanica</h2>
+        <label class="station-select-row">
+          <span>Izbor stanice (tastatura):</span>
+          <select id="stationSelect" aria-label="Izbor SEPA merne stanice"></select>
+        </label>
+        <dl id="stationMeta" class="meta-grid" aria-live="polite"></dl>
+      </div>
+
+      <div class="card" id="meteoCard">
+        <h2>Vetar i meteorologija (odvojen sloj)</h2>
+        <div class="wind-row">
+          <svg id="windCompass" width="76" height="76" viewBox="0 0 76 76" aria-label="Kompas smera vetra">
+            <circle cx="38" cy="38" r="33" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+            <text x="38" y="13" text-anchor="middle" font-size="9" fill="#475569">N</text>
+            <text x="66" y="41" text-anchor="middle" font-size="9" fill="#475569">E</text>
+            <text x="38" y="69" text-anchor="middle" font-size="9" fill="#475569">S</text>
+            <text x="10" y="41" text-anchor="middle" font-size="9" fill="#475569">W</text>
+            <g id="windArrow" transform="rotate(0 38 38)">
+              <line x1="38" y1="16" x2="38" y2="56" stroke="#0369a1" stroke-width="3" stroke-linecap="round"/>
+              <polygon points="38,60 32,48 44,48" fill="#0369a1"/>
+            </g>
+            <g id="windNoData" visibility="hidden" style="display:none">
+              <circle cx="38" cy="38" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="3,2" stroke-width="1.2"/>
+              <text x="38" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b">N/A</text>
+            </g>
+          </svg>
+          <div aria-live="polite">
+            <div id="meteoTypeBadge" class="source-pill">—</div>
+            <div id="era5LagPill" class="lag-pill" hidden>ERA5 kašnjenje: podatak nedostaje (null) posle 2026-12-13 23:00Z</div>
+            <div id="meteoReadout" class="meteo-readout">—</div>
+          </div>
+        </div>
+        <p class="small muted" id="meteoNote">Meteorološka konvencija: navedeni ugao je smer <strong>ODAKLE</strong> vetar duva (0° = sa severa, 90° = sa istoka); strelica pokazuje pravac <strong>KA</strong> kom duva. Ovo <strong>nije</strong> putanja oblaka.</p>
+      </div>
+
+      <div class="card" id="gzzjzCard">
+        <h2>Vanredna GZZJZ mesta (24h uzorci)</h2>
+        <p class="small muted">Odvojeno od redovnih SEPA stanica. Tačne WGS84 koordinate i laboratorijski standard nisu objavljeni u javnim saopštenjima (Inf. br. 1–11).</p>
+        <div id="gzzjzList" class="gzzjz-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>Poreklo podataka (provenance)</h2>
+        <dl id="provMeta" class="meta-grid small"></dl>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    VolMax Studio Lab · ENV-03 istraživački prototip (statični arhiv) · Nema animacije oblaka niti prostorne interpolacije koncentracija · Za zvanična uputstva obratite se SEPA i GZZJZ Beograd.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
