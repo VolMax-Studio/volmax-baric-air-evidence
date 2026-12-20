@@ -51,20 +51,32 @@
     };
   }
 
-  const helpers = {
-    EVENT_DATE_CET,
-    EVENT_DAY_START_UTC,
-    EVENT_DAY_END_UTC,
-    classifyIncidentPhase,
-  };
-  if (typeof module !== "undefined" && module.exports) {
-    module.exports = helpers;
-  }
-  if (typeof window !== "undefined") {
-    window.__ENV03_HELPERS__ = helpers;
-  }
-  if (typeof document === "undefined") {
-    return;
+  // Strict wind-state classification.
+  // NEVER guesses VRB: returns "vrb" ONLY when sourceStatus === "vrb" (backed by raw METAR VRB token).
+  function classifyWindState(ws, wd, sourceStatus, lang = "sr") {
+    if (sourceStatus === "missing" || ws === null || ws === undefined || !Number.isFinite(ws)) {
+      return { state: "missing", badge: "N/A", showArrow: false, angleDeg: null };
+    }
+    if (sourceStatus === "calm" || ws === 0) {
+      return {
+        state: "calm",
+        badge: lang === "en" ? "CALM" : "TIŠINA",
+        showArrow: false,
+        angleDeg: null,
+      };
+    }
+    if (sourceStatus === "vrb") {
+      return { state: "vrb", badge: "VRB", showArrow: false, angleDeg: null };
+    }
+    if (wd !== null && wd !== undefined && Number.isFinite(wd)) {
+      return {
+        state: "dir",
+        badge: null,
+        showArrow: true,
+        angleDeg: ((wd % 360) + 360) % 360,
+      };
+    }
+    return { state: "dir_missing", badge: "N/A", showArrow: false, angleDeg: null };
   }
 
   const LANG_STORAGE_KEY = "volmax_env03_lang";
@@ -152,10 +164,18 @@
       },
       windLabel: "Vetar",
       dirFromLabel: "smer odakle",
+      windCalmText: "TIŠINA (bez smera)",
+      windVrbText: "VRB (promenljiv smer, izvorni METAR)",
+      windDirMissingText: "N/A (neutvrđen smer)",
+      windMissingText: "N/A (nedostaje merenje)",
+      meteoCoordStation: (lat, lon, elev, km, bearing) =>
+        `Stanica: ${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E (${elev} m · ~${km} km ${bearing} od Bariča)`,
+      meteoCoordGrid: (lat, lon, elev, km, bearing) =>
+        `Centar ćelije: ${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E (${elev} m · ~${km} km ${bearing} od Bariča)`,
       tempLabel: "Temp",
       rhLabel: "RH",
       meteoNoteHtml:
-        'Meteorološka konvencija: navedeni ugao je smer <strong>ODAKLE</strong> vetar duva (0° = sa severa, 90° = sa istoka); strelica pokazuje pravac <strong>KA</strong> kom duva. Ovo <strong>nije</strong> putanja oblaka.',
+        'Meteorološka konvencija: navedeni ugao je smer <strong>ODAKLE</strong> vetar duva (0° = sa severa, 90° = sa istoka); strelica pokazuje pravac <strong>KA</strong> kom duva. Kod <strong>TIŠINA</strong> (0 m/s), <strong>VRB</strong> (promenljiv smer iz sirovog METAR-a) i <strong>N/A</strong> (nedostaje) strelica je skrivena. Ovo <strong>nije</strong> putanja oblaka.',
       hGzzjz: "Vanredna GZZJZ mesta (24h uzorci)",
       gzzjzIntro:
         "Odvojeno od redovnih SEPA stanica. Tačne WGS84 koordinate i laboratorijski standard nisu objavljeni u javnim saopštenjima (Inf. br. 1–11).",
@@ -291,10 +311,18 @@
       },
       windLabel: "Wind",
       dirFromLabel: "dir FROM",
+      windCalmText: "CALM (no direction)",
+      windVrbText: "VRB (variable direction, raw METAR)",
+      windDirMissingText: "N/A (unspecified direction)",
+      windMissingText: "N/A (missing reading)",
+      meteoCoordStation: (lat, lon, elev, km, bearing) =>
+        `Station: ${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E (${elev} m · ~${km} km ${bearing} of Barič)`,
+      meteoCoordGrid: (lat, lon, elev, km, bearing) =>
+        `Grid center: ${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E (${elev} m · ~${km} km ${bearing} of Barič)`,
       tempLabel: "Temp",
       rhLabel: "RH",
       meteoNoteHtml:
-        'Meteorological convention: the listed angle is the direction the wind blows <strong>FROM</strong> (0° = from North, 90° = from East); the arrow points where it blows <strong>TO</strong>. This is <strong>not</strong> a plume trajectory.',
+        'Meteorological convention: the listed angle is the direction the wind blows <strong>FROM</strong> (0° = from North, 90° = from East); the arrow points where it blows <strong>TO</strong>. For <strong>CALM</strong> (0 m/s), <strong>VRB</strong> (variable direction from raw METAR), and <strong>N/A</strong> (missing), the arrow is hidden. This is <strong>not</strong> a plume trajectory.',
       hGzzjz: "Ad-hoc GZZJZ sites (24h samples)",
       gzzjzIntro:
         "Separate from regular SEPA stations. Exact WGS84 coordinates and analytical standards were not published in public notices (Reports #1–#11).",
@@ -309,19 +337,19 @@
             "Formaldehyde, acrolein, and benzene were not detected in published results (Reports #5, #10, #11). NO2, PM10, Pb, As, Ni, Cd, and benzo(a)pyrene were described as typical for the area.",
         },
         "GZZJZ-MM2": {
-          label: "MM2: Mala Moštanica — near A1 repeater",
+          label: "MM2: Mala Moštanica — near A1 repeater (relocated Dec 15 to new site in settlement)",
           summary:
-            "Sampling was interrupted repeatedly (first after 7 h in Report #5) due to power outages — insufficient air volume for laboratory analysis.",
+            "Sampling was interrupted repeatedly (first after 7 h in Report #5; further outages in Reports #6, #7, #8, #10, #11) due to power outages — insufficient air volume for laboratory analysis. Because outages persisted, MM2 was relocated on Dec 15, 2026 to an unspecified new site in Mala Moštanica (Report #7), where power interruptions continued.",
         },
         "GZZJZ-MM3": {
           label: "MM3: Mislođin — near transformer substation",
           summary:
-            "24h formaldehyde (MAC = 100 µg/m³): #5 (Dec 13): 121.1 µg/m³ | #6 (Dec 14): 106.2 µg/m³ | #7 (Dec 15): 24.9 µg/m³ | #8 (Dec 16): 10.3 µg/m³ | #10 (Dec 17): 28.7 µg/m³ | #11 (Dec 18): 17.0 µg/m³. Analytical method not specified in notices.",
+            "24h formaldehyde (MAC = 100 µg/m³; dates in parentheses are report publication dates, exact 24h sampling intervals were not published): #5 (pub. Dec 13): 121.1 µg/m³ | #6 (pub. Dec 14): 106.2 µg/m³ | #7 (pub. Dec 15): 24.9 µg/m³ | #8 (pub. Dec 16): 10.3 µg/m³ | #10 (pub. Dec 17): 28.7 µg/m³ | #11 (pub. Dec 18): 17.0 µg/m³. Report #8 also notes multi-day lab turnaround for PM10/metals (sampling started Dec 12, published Dec 16). Analytical method not specified in notices.",
         },
         "GZZJZ-MM4": {
           label: "MM4: FK Radnički Obrenovac stadium",
           summary:
-            "Sampling from Dec 15, 2026: formaldehyde, acrolein, and benzene were not detected in published results (Reports #8, #10, #11).",
+            "Sampling from Dec 15, 2026: in Report #8 (pub. Dec 16), formaldehyde, acrolein, and nitrogen dioxide were not detected (benzene was not reported for MM4 in Report #8); in Reports #10–#11 (pub. Dec 17–18), formaldehyde, acrolein, and benzene were not detected, while NO2, PM10, Pb, As, Ni, Cd, and benzo(a)pyrene were described as typical for the area.",
         },
       },
       hProv: "Data provenance",
@@ -370,6 +398,24 @@
       },
     },
   };
+
+  const helpers = {
+    EVENT_DATE_CET,
+    EVENT_DAY_START_UTC,
+    EVENT_DAY_END_UTC,
+    classifyIncidentPhase,
+    classifyWindState,
+    getI18n: () => I18N,
+  };
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = helpers;
+  }
+  if (typeof window !== "undefined") {
+    window.__ENV03_HELPERS__ = helpers;
+  }
+  if (typeof document === "undefined") {
+    return;
+  }
 
   function resolveInitialLang() {
     try {
@@ -459,6 +505,7 @@
   const meteoReadout = document.getElementById("meteoReadout");
   const windArrow = document.getElementById("windArrow");
   const windNoData = document.getElementById("windNoData");
+  const windNoDataText = document.getElementById("windNoDataText");
   const gzzjzList = document.getElementById("gzzjzList");
   const provMeta = document.getElementById("provMeta");
   const chartTitle = document.getElementById("chartTitle");
@@ -947,28 +994,73 @@
     const isEra5Lag = state.meteoKey === "era5_reanalysis" && tStr >= "2026-12-14T00:00:00Z";
     era5LagPill.hidden = !isEra5Lag;
 
-    if (wd !== null && wd !== undefined && Number.isFinite(wd)) {
+    const srcStatus = met.series.wind_dir_status ? met.series.wind_dir_status[state.hourIdx] : undefined;
+    const wState = classifyWindState(ws, wd, srcStatus, state.lang);
+    if (windCompassEl) {
+      windCompassEl.setAttribute("data-wind-state", wState.state);
+    }
+
+    if (wState.showArrow) {
       // Base SVG arrow at rotate(0) has shaft at N (y=16) and tip at S (y=60),
       // which ALREADY represents 0° (wind FROM North blowing TOWARD South).
       // Therefore SVG clockwise rotation equals wd % 360 (0->S, 90->W, 180->N, 270->E).
-      windArrow.setAttribute("transform", `rotate(${wd % 360} 38 38)`);
+      windArrow.setAttribute("transform", `rotate(${wState.angleDeg} 38 38)`);
       windArrow.setAttribute("visibility", "visible");
       windArrow.style.display = "";
       windNoData.setAttribute("visibility", "hidden");
       windNoData.style.display = "none";
     } else {
-      // Completely hide arrow and clear stale rotation when direction is missing
+      // Completely hide arrow and clear stale rotation when calm, VRB, or missing
       windArrow.removeAttribute("transform");
       windArrow.setAttribute("visibility", "hidden");
       windArrow.style.display = "none";
       windNoData.setAttribute("visibility", "visible");
       windNoData.style.display = "";
+      if (windNoDataText) {
+        windNoDataText.textContent = wState.badge;
+        const fs = wState.badge.length >= 5 ? "8.5" : wState.badge.length === 4 ? "9.5" : "11";
+        windNoDataText.setAttribute("font-size", fs);
+      }
     }
+
+    let windLine = "";
+    if (wState.state === "dir") {
+      windLine = `${langDict.windLabel}: ${ws} m/s · ${langDict.dirFromLabel}: ${wd}°`;
+    } else if (wState.state === "calm") {
+      windLine = `${langDict.windLabel}: ${ws} m/s · ${langDict.windCalmText}`;
+    } else if (wState.state === "vrb") {
+      windLine = `${langDict.windLabel}: ${ws} m/s · ${langDict.windVrbText}`;
+    } else if (wState.state === "dir_missing") {
+      windLine = `${langDict.windLabel}: ${ws} m/s · ${langDict.dirFromLabel}: ${langDict.windDirMissingText}`;
+    } else {
+      windLine = `${langDict.windLabel}: ${langDict.windMissingText} · ${langDict.dirFromLabel}: N/A`;
+    }
+
+    let coordLine = "";
+    if (Number.isFinite(met.lat) && Number.isFinite(met.lon)) {
+      coordLine = `<div class="muted small">${langDict.meteoCoordStation(
+        met.lat,
+        met.lon,
+        met.elevation_m,
+        met.dist_to_baric_km,
+        met.bearing_from_baric
+      )}</div>`;
+    } else if (Number.isFinite(met.grid_lat) && Number.isFinite(met.grid_lon)) {
+      coordLine = `<div class="muted small">${langDict.meteoCoordGrid(
+        met.grid_lat,
+        met.grid_lon,
+        met.elevation_m,
+        met.dist_to_baric_km,
+        met.bearing_from_baric
+      )}</div>`;
+    }
+
     const metLabel = (langDict.meteoLabels && langDict.meteoLabels[state.meteoKey]) || met.label;
     meteoReadout.innerHTML =
       `<div><strong>${metLabel}</strong></div>` +
-      `<div>${langDict.windLabel}: ${ws === null ? "null" : ws + " m/s"} · ${langDict.dirFromLabel}: ${wd === null ? "null" : wd + "°"}</div>` +
-      `<div>${langDict.tempLabel}: ${tmp === null ? "null" : tmp + " °C"} · ${langDict.rhLabel}: ${rh === null ? "null" : rh + " %"}</div>`;
+      `<div>${windLine}</div>` +
+      `<div>${langDict.tempLabel}: ${tmp === null ? "null" : tmp + " °C"} · ${langDict.rhLabel}: ${rh === null ? "null" : rh + " %"}</div>` +
+      coordLine;
   }
 
   function applyStaticTranslations() {
