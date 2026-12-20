@@ -9,7 +9,7 @@ Ovaj repozitorijum distribuira kod preglednika pod MIT licencom (`LICENSE`). Pod
 | **ECMWF IFS (NWP)** (preko Open-Meteo API-ja) | Model na mreži (~9 km), 719 / 719 sati | Open-Meteo API free tier — **CC BY 4.0** (nekomercijalna upotreba); izvorni model ECMWF | Izlaz numeričkog modela prognoze vremena, **nije** terensko merenje. |
 | **ERA5 reanaliza** (Copernicus C3S preko Open-Meteo API-ja) | Reanaliza (~25–31 km), prestaje `2026-12-13T23:00Z` | **CC BY 4.0** (Open-Meteo / Copernicus Climate Change Service) | Zbog kašnjenja reanalize (~5 dana), svi sati od `2026-12-14T00:00Z` su eksplicitno `null` bez popunjavanja drugim izvorom. |
 | **GZZJZ Beograd** (`https://www.zdravlje.org.rs/`) | Javna saopštenja br. 1–11 (24h vanredna uzorkovanja, uključujući Mislođin formaldehid) | Javne informacije od značaja za javnost (navođenje izvora) | Prikazana kao zasebni sloj; **tačne WGS84 koordinate uzorkovanja i analitički standard nisu objavljeni** u saopštenjima. Tačke na mapi su približni centroidi naselja sa isprekidanim prstenom upozorenja. |
-| **OpenStreetMap pločice** (`https://tile.openstreetmap.org/`) | Opciona pozadinska mapa (**podrazumevano isključena** — aplikacija radi oflajn) | **© OpenStreetMap contributors** (ODbL) | Učitava se samo kada korisnik eksplicitno uključi opciju „OSM pozadina“. |
+| **Lokalna vektorska podloga** (`data/basemap_bg_baric.json`) | Zamrznuti jednokratni izvod reka (Sava, Dunav, Kolubara i pritoke), glavnih puteva i ključnih naselja preko Overpass API-ja (bbox `44.50–44.92°N, 19.90–20.58°E`) | **© OpenStreetMap contributors** (ODbL 1.0) | Prikazuje se potpuno lokalno sa servera aplikacije — **0 eksternih zahteva prema tile serverima**. |
 
 ## Vremenska granica događaja
 

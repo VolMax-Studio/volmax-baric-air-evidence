@@ -55,6 +55,7 @@
 
   const state = {
     bundle: null,
+    basemap: null,
     param: "PM2.5",
     meteoKey: "lybe_metar_measured",
     hourIdx: 0,
@@ -64,11 +65,10 @@
     selectedStationId: "16",
     showNearby: false,
     showGzzjz: false,
-    showOsm: false,
+    showBasemap: true,
     playing: false,
     playTimer: null,
     hitTargets: [],
-    tileCache: new Map(),
   };
 
   const mapCanvas = document.getElementById("mapCanvas");
@@ -80,7 +80,7 @@
   const meteoSelect = document.getElementById("meteoSelect");
   const toggleNearby = document.getElementById("toggleNearby");
   const toggleGzzjz = document.getElementById("toggleGzzjz");
-  const toggleOsmTiles = document.getElementById("toggleOsmTiles");
+  const toggleBasemap = document.getElementById("toggleBasemap");
   const timeSlider = document.getElementById("timeSlider");
   const currentTimeLabel = document.getElementById("currentTimeLabel");
   const phaseBadge = document.getElementById("phaseBadge");
@@ -99,9 +99,9 @@
   const gzzjzList = document.getElementById("gzzjzList");
   const provMeta = document.getElementById("provMeta");
   const chartTitle = document.getElementById("chartTitle");
-  const osmAttrib = document.getElementById("osmAttrib");
+  const basemapAttrib = document.getElementById("basemapAttrib");
 
-  // Web Mercator helpers for optional OSM tiles and clean local projection
+  // Web Mercator helpers for clean local vector projection
   function lon2x(lon, z) {
     return ((lon + 180) / 360) * 256 * Math.pow(2, z);
   }
@@ -160,51 +160,123 @@
     return state.bundle.stations.filter((st) => state.showNearby || st.group === "regional_5");
   }
 
-  function drawOsmBackground(proj) {
-    const b = getBounds();
-    const z = proj.zoom;
-    const txMin = Math.floor(lon2x(b.minLon, z) / 256) - 1;
-    const txMax = Math.floor(lon2x(b.maxLon, z) / 256) + 1;
-    const tyMin = Math.floor(lat2y(b.maxLat, z) / 256) - 1;
-    const tyMax = Math.floor(lat2y(b.minLat, z) / 256) + 1;
+  function traceRing(ring) {
+    for (let i = 0; i < ring.length; i++) {
+      const p = project(ring[i][0], ring[i][1]);
+      if (i === 0) mctx.moveTo(p.x, p.y);
+      else mctx.lineTo(p.x, p.y);
+    }
+    mctx.closePath();
+  }
 
-    for (let tx = txMin; tx <= txMax; tx++) {
-      for (let ty = tyMin; ty <= tyMax; ty++) {
-        const key = `${z}/${tx}/${ty}`;
-        let img = state.tileCache.get(key);
-        if (!img) {
-          img = new Image();
-          img.crossOrigin = "anonymous";
-          img.onload = () => renderMap();
-          img.src = `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
-          state.tileCache.set(key, img);
-        }
-        if (img.complete && img.naturalWidth > 0) {
-          const dx = proj.ox + (tx * 256 - proj.x0) * proj.scale;
-          const dy = proj.oy + (ty * 256 - proj.y0) * proj.scale;
-          const dw = 256 * proj.scale;
-          mctx.globalAlpha = 0.72;
-          mctx.drawImage(img, dx, dy, dw, dw);
-          mctx.globalAlpha = 1.0;
-        }
+  function strokeLines(lines, color, width) {
+    if (!lines || !lines.length) return;
+    mctx.beginPath();
+    for (const seg of lines) {
+      for (let i = 0; i < seg.length; i++) {
+        const p = project(seg[i][0], seg[i][1]);
+        if (i === 0) mctx.moveTo(p.x, p.y);
+        else mctx.lineTo(p.x, p.y);
       }
     }
+    mctx.strokeStyle = color;
+    mctx.lineWidth = width;
+    mctx.lineJoin = "round";
+    mctx.lineCap = "round";
+    mctx.stroke();
+  }
+
+  function drawVectorBasemap() {
+    const bm = state.basemap;
+    if (!bm) return;
+
+    mctx.save();
+    // Clip strictly to canvas so geometry bleeds cleanly at edges
+    mctx.beginPath();
+    mctx.rect(0, 0, mapCanvas.width, mapCanvas.height);
+    mctx.clip();
+
+    // 1. Water polygons (outer + inner holes cut via evenodd fill rule)
+    if (bm.water_polygons && bm.water_polygons.length) {
+      mctx.fillStyle = "#bfdbfe";
+      mctx.strokeStyle = "#93c5fd";
+      mctx.lineWidth = 0.8;
+      for (const poly of bm.water_polygons) {
+        mctx.beginPath();
+        if (poly.outer && poly.outer.length >= 3) traceRing(poly.outer);
+        if (poly.holes) {
+          for (const hole of poly.holes) {
+            if (hole.length >= 3) traceRing(hole);
+          }
+        }
+        mctx.fill("evenodd");
+        mctx.stroke();
+      }
+    }
+
+    // 2. River centerlines
+    if (bm.waterways) {
+      strokeLines(bm.waterways.tributary, "#93c5fd", 1.2);
+      strokeLines(bm.waterways.major, "#60a5fa", 2.2);
+    }
+
+    // 3. Roads (primary -> trunk -> motorway casing + core)
+    if (bm.roads) {
+      strokeLines(bm.roads.primary, "#cbd5e1", 1.0);
+      strokeLines(bm.roads.trunk, "#dfc89b", 1.5);
+      strokeLines(bm.roads.motorway, "#c89d66", 2.6);
+      strokeLines(bm.roads.motorway, "#fde68a", 1.4);
+    }
+
+    // 4. River labels
+    if (bm.river_labels && bm.river_labels.length) {
+      mctx.font = "italic 10px Inter, sans-serif";
+      mctx.textAlign = "center";
+      mctx.fillStyle = "rgba(37,99,235,0.85)";
+      for (const rl of bm.river_labels) {
+        const p = project(rl.lat, rl.lon);
+        mctx.fillText(rl.name, p.x, p.y - 4);
+      }
+    }
+
+    // 5. Settlement labels (skip Barič because the red reference diamond already labels it)
+    if (bm.places && bm.places.length) {
+      mctx.textAlign = "center";
+      for (const pl of bm.places) {
+        if (pl.name === "Barič") continue;
+        const p = project(pl.lat, pl.lon);
+        if (p.x < 10 || p.x > mapCanvas.width - 10 || p.y < 28 || p.y > mapCanvas.height - 14) continue;
+        if (pl.tier === 1) {
+          mctx.font = "bold 10.5px Inter, sans-serif";
+          mctx.fillStyle = "#475569";
+        } else if (pl.tier === 2) {
+          mctx.font = "9.5px Inter, sans-serif";
+          mctx.fillStyle = "#475569";
+        } else {
+          mctx.font = "8.5px Inter, sans-serif";
+          mctx.fillStyle = "#64748b";
+        }
+        mctx.fillText(pl.name, p.x, p.y + 3);
+      }
+    }
+
+    mctx.restore();
   }
 
   function renderMap() {
     const b = getBounds();
-    const pRef = project(b.minLat, b.minLon);
+    const basemapActive = Boolean(state.showBasemap && state.basemap);
     mctx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
 
-    // Neutral offline canvas base + graticule
-    mctx.fillStyle = "#f1f5f9";
+    // Neutral offline canvas base + optional bundled vector basemap
+    mctx.fillStyle = basemapActive ? "#f4f5f0" : "#f1f5f9";
     mctx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
-    if (state.showOsm) {
-      drawOsmBackground(pRef);
+    if (basemapActive) {
+      drawVectorBasemap();
     }
 
     // Lat/lon gridlines (always visible for coordinate orientation)
-    mctx.strokeStyle = state.showOsm ? "rgba(15,23,42,0.18)" : "#cbd5e1";
+    mctx.strokeStyle = basemapActive ? "rgba(15,23,42,0.10)" : "#cbd5e1";
     mctx.lineWidth = 1;
     mctx.font = "10px ui-monospace, monospace";
     mctx.fillStyle = "#475569";
@@ -251,7 +323,7 @@
     mctx.lineWidth = 1.5;
     mctx.strokeRect(-6, -6, 12, 12);
     mctx.restore();
-    drawTag("Barič (pribl. zona)", bp.x, bp.y - 13, "#7f1d1d", "bold 11px Inter, sans-serif", "center");
+    drawTag("Barič (pribl. zona)", bp.x + 6, bp.y - 15, "#7f1d1d", "bold 11px Inter, sans-serif", "center");
 
     // Optional GZZJZ extraordinary points (approximate settlement centroids only)
     if (state.showGzzjz) {
@@ -330,8 +402,8 @@
     });
 
     // Corner notice inside canvas
-    const noticeText = `Lokacije stanica iz stations.csv · Bez interpolacije · ${
-      state.showOsm ? "OSM pozadina (© OpenStreetMap contributors)" : "Offline koordinatna mreža"
+    const noticeText = `Lokacije iz stations.csv · Bez interpolacije · ${
+      basemapActive ? "Lokalna podloga (© OpenStreetMap contributors)" : "Offline koordinatna mreža"
     }`;
     mctx.font = "10.5px Inter, sans-serif";
     const noticeW = Math.min(mapCanvas.width - 16, mctx.measureText(noticeText).width + 14);
@@ -574,14 +646,14 @@
       ["SEPA licenca", "Open Data License (Zakon o e-upravi RS, čl. 26 — ekv. CC BY)"],
       ["Meteorologija", "LYBE METAR (IEM/NOAA); ECMWF IFS &amp; ERA5 (Open-Meteo API, CC BY 4.0 / Copernicus C3S)"],
       ["GZZJZ saopštenja", `${prov.gzzjz_reports_count} (Inf. br. 1–11, <a href="https://www.zdravlje.org.rs/" target="_blank" rel="noopener noreferrer">zdravlje.org.rs</a>)`],
-      ["OSM pločice", "Opciono (&copy; OpenStreetMap contributors, ODbL — podrazumevano isključeno)"],
+      ["Geografska podloga", "Lokalni vektorski izvod — &copy; OpenStreetMap contributors (ODbL), 0 eksternih tile zahteva"],
       ["Formaldehid u SEPA", prov.formaldehyde_in_sepa_api ? "DA" : "<strong>NE (odsutan u API rečniku)</strong>"],
     ]
       .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
       .join("");
 
-    if (osmAttrib) {
-      osmAttrib.hidden = !state.showOsm;
+    if (basemapAttrib) {
+      basemapAttrib.hidden = !state.showBasemap;
     }
   }
 
@@ -606,13 +678,18 @@
     }
   }
 
-  fetch("data/baric_bundle.json")
-    .then((r) => {
+  Promise.all([
+    fetch("data/baric_bundle.json").then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
-    })
-    .then((data) => {
+    }),
+    fetch("data/basemap_bg_baric.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+  ])
+    .then(([data, basemap]) => {
       state.bundle = data;
+      state.basemap = basemap;
       const n = data.timeline_utc.length;
       timeSlider.max = String(n - 1);
       state.eventStartIdx = data.timeline_utc.indexOf(EVENT_DAY_START_UTC);
@@ -651,10 +728,10 @@
     state.showGzzjz = toggleGzzjz.checked;
     renderMap();
   });
-  toggleOsmTiles.addEventListener("change", () => {
-    state.showOsm = toggleOsmTiles.checked;
-    if (osmAttrib) {
-      osmAttrib.hidden = !state.showOsm;
+  toggleBasemap.addEventListener("change", () => {
+    state.showBasemap = toggleBasemap.checked;
+    if (basemapAttrib) {
+      basemapAttrib.hidden = !state.showBasemap;
     }
     renderMap();
   });

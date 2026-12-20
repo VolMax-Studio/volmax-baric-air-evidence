@@ -14,7 +14,7 @@ Static research viewer exploring preliminary public hourly air-quality measureme
 - **Vremenska serija sa prazninama:** linija se prekida na svakom nedostajućem satu (`null`) uz sivu traku; žuta traka označava ceo kalendarski dan `12.12.2026. CET` (`11.12. 23:00Z – 12.12. 23:00Z`).
 - **Odvojen sloj meteorologije:** `LYBE METAR` (površinsko merenje ~19,4 km NNE), `ECMWF IFS` (NWP model ~9 km) i `ERA5` (reanaliza koja staje `13.12. 23:00Z`). Strelica prikazuje pravac **KA** kom vetar duva; kada podatak nedostaje, strelica je potpuno skrivena i prikazuje se **`N/A`**.
 - **GZZJZ vanredna mesta (MM1–MM4):** prikazana zasebno sa linkovima ka zvaničnim saopštenjima i upozorenjem da koordinate nisu WGS84 verifikovane.
-- **Podrazumevano oflajn:** OpenStreetMap pločice su isključene dok ih korisnik ne uključi ručno.
+- **100% oflajn, 0 eksternih tile zahteva:** lokalna vektorska podloga (`data/basemap_bg_baric.json`, © OpenStreetMap contributors, ODbL 1.0) sa Savom, Dunavom, Kolubarom, glavnim putevima i naseljima učitava se lokalno.
 
 ## Lokalni pregled
 
