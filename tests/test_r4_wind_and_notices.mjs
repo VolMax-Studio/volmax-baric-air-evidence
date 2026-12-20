@@ -57,8 +57,14 @@ test("classifyWindState separates DIR, CALM, VRB, dir_missing, and missing witho
     angleDeg: null,
   });
   assert.deepEqual(classifyWindState(0, 0, undefined, "sr"), {
-    state: "calm",
-    badge: "TIŠINA",
+    state: "zero_speed",
+    badge: "0 m/s",
+    showArrow: false,
+    angleDeg: null,
+  });
+  assert.deepEqual(classifyWindState(0, 0, undefined, "en"), {
+    state: "zero_speed",
+    badge: "0 m/s",
     showArrow: false,
     angleDeg: null,
   });
@@ -187,11 +193,13 @@ test("M03 grid centers and M04 provenance metadata are accurate", () => {
   assert.equal(ifs.grid_lon, 20.246532);
   assert.equal(ifs.dist_to_baric_km, 2.8);
   assert.equal("wind_dir_status" in ifs.series, false);
+  assert.equal(ifs.series.wind_speed_ms.filter((v) => v === 0).length, 0);
 
   assert.equal(era5.grid_lat, 44.75);
   assert.equal(era5.grid_lon, 20.25);
   assert.equal(era5.dist_to_baric_km, 11.03);
   assert.equal("wind_dir_status" in era5.series, false);
+  assert.equal(era5.series.wind_speed_ms.filter((v) => v === 0).length, 0);
 
   assert.equal(lybe.dist_to_baric_km, 19.46);
 

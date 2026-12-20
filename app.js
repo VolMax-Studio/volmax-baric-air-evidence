@@ -51,19 +51,24 @@
     };
   }
 
-  // Strict wind-state classification.
-  // NEVER guesses VRB: returns "vrb" ONLY when sourceStatus === "vrb" (backed by raw METAR VRB token).
+  // Strict wind-state classification tied to source resolution.
+  // - "calm" ONLY when sourceStatus === "calm" (backed by raw METAR 00000KT token).
+  // - "zero_speed" when numeric ws === 0 without METAR "calm" status (e.g. gridded NWP/reanalysis).
+  // - "vrb" ONLY when sourceStatus === "vrb" (backed by raw METAR VRB token).
   function classifyWindState(ws, wd, sourceStatus, lang = "sr") {
     if (sourceStatus === "missing" || ws === null || ws === undefined || !Number.isFinite(ws)) {
       return { state: "missing", badge: "N/A", showArrow: false, angleDeg: null };
     }
-    if (sourceStatus === "calm" || ws === 0) {
+    if (sourceStatus === "calm") {
       return {
         state: "calm",
         badge: lang === "en" ? "CALM" : "TIŠINA",
         showArrow: false,
         angleDeg: null,
       };
+    }
+    if (ws === 0) {
+      return { state: "zero_speed", badge: "0 m/s", showArrow: false, angleDeg: null };
     }
     if (sourceStatus === "vrb") {
       return { state: "vrb", badge: "VRB", showArrow: false, angleDeg: null };
@@ -165,6 +170,7 @@
       windLabel: "Vetar",
       dirFromLabel: "smer odakle",
       windCalmText: "TIŠINA (bez smera)",
+      windZeroSpeedText: "0 m/s (smer nedefinisan na mreži)",
       windVrbText: "VRB (promenljiv smer, izvorni METAR)",
       windDirMissingText: "N/A (neutvrđen smer)",
       windMissingText: "N/A (nedostaje merenje)",
@@ -312,6 +318,7 @@
       windLabel: "Wind",
       dirFromLabel: "dir FROM",
       windCalmText: "CALM (no direction)",
+      windZeroSpeedText: "0 m/s (grid direction undefined)",
       windVrbText: "VRB (variable direction, raw METAR)",
       windDirMissingText: "N/A (unspecified direction)",
       windMissingText: "N/A (missing reading)",
@@ -1028,6 +1035,8 @@
       windLine = `${langDict.windLabel}: ${ws} m/s · ${langDict.dirFromLabel}: ${wd}°`;
     } else if (wState.state === "calm") {
       windLine = `${langDict.windLabel}: ${ws} m/s · ${langDict.windCalmText}`;
+    } else if (wState.state === "zero_speed") {
+      windLine = `${langDict.windLabel}: ${langDict.windZeroSpeedText}`;
     } else if (wState.state === "vrb") {
       windLine = `${langDict.windLabel}: ${ws} m/s · ${langDict.windVrbText}`;
     } else if (wState.state === "dir_missing") {
