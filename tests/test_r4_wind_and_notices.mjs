@@ -232,6 +232,10 @@ test("G01-G03 notice fixes hold in both SR and EN, and G04 is excluded", () => {
   assert.match(mm4Sr, /NO2 \(Inf\. br\. 10 i 11\) i PM10.*benzo\(a\)piren \(za MM4 samo u Inf\. br\. 11\)/);
   assert.match(mm4En, /NO2 \(Reports #10 and #11\) and PM10.*benzo\(a\)pyrene \(for MM4 in Report #11 only\)/);
 
+  // MM1 (R4.2): Report #6 also covers all three; benzene was pending in #7 and #8
+  assert.match(byId["GZZJZ-MM1"].summary, /5, 6, 10, 11\).*7 i 8.*benzena je bila u toku/);
+  assert.match(enG["GZZJZ-MM1"].summary, /#5, #6, #10, #11\).*#7 and #8.*benzene analysis was still in progress/);
+
   // G02 — MM2
   const mm2 = byId["GZZJZ-MM2"];
   assert.match(mm2.summary, /5.*6.*7.*8.*10.*11/);

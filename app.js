@@ -341,7 +341,7 @@
         "GZZJZ-MM1": {
           label: "MM1: Mala Moštanica — Restoran Duboko",
           summary:
-            "Formaldehyde, acrolein, and benzene were not detected in published results (Reports #5, #10, #11). NO2, PM10, Pb, As, Ni, Cd, and benzo(a)pyrene were described as typical for the area.",
+            "Formaldehyde, acrolein, and benzene were not detected in published results (Reports #5, #6, #10, #11). In #7 and #8, formaldehyde and acrolein were not detected and the benzene analysis was still in progress. NO2, PM10, Pb, As, Ni, Cd, and benzo(a)pyrene were described as typical for the area.",
         },
         "GZZJZ-MM2": {
           label: "MM2: Mala Moštanica — near A1 repeater (relocated Dec 15 to new site in settlement)",

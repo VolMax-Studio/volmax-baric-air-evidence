@@ -1,6 +1,6 @@
 # Poreklo podataka i licence (`DATA_PROVENANCE.md`)
 
-Ovaj repozitorijum distribuira kod preglednika pod MIT licencom (`LICENSE`). Podaci spakovani u `data/baric_bundle.json` (SHA-256: `8d500972a0fb09044855d1d37786b2eaeceb6dfecdab12903638f34f3a25eeab`; prethodna verzija `f4088c3` imala je `8c8765e57448bea070fb61f2b3e99ef1dd55f7f7377cc089df33ddbde10d08d5` — sve 26 SEPA serija i svi numerički meteorološki nizovi ostali su bajt-ekvivalentno nepromenjeni, a dopunjeni su samo `wind_dir_status` iz sirovog METAR-a, koordinate centara ćelija, `incident_note` i napomene `G01–G03`) potiču iz javnih izvora i ostaju pod njihovim izvornim licencama:
+Ovaj repozitorijum distribuira kod preglednika pod MIT licencom (`LICENSE`). Podaci spakovani u `data/baric_bundle.json` (SHA-256: `d5624ad6b5e8bfa44a0a6bdab4ec26e68c9e931f63ff55a8727e51fbfaf691aa`; prethodna verzija `f4088c3` imala je `8c8765e57448bea070fb61f2b3e99ef1dd55f7f7377cc089df33ddbde10d08d5` — sve 26 SEPA serija i svi numerički meteorološki nizovi ostali su bajt-ekvivalentno nepromenjeni, a dopunjeni su samo `wind_dir_status` iz sirovog METAR-a, koordinate centara ćelija, `incident_note` i napomene `G01–G03`) potiču iz javnih izvora i ostaju pod njihovim izvornim licencama:
 
 | Sloj / Izvor | Opseg i identifikator | Licenca / uslovi | Status i napomena |
 |---|---|---|---|
