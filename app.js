@@ -356,7 +356,7 @@
         "GZZJZ-MM4": {
           label: "MM4: FK Radnički Obrenovac stadium",
           summary:
-            "Sampling from Dec 15, 2026: in Report #8 (pub. Dec 16), formaldehyde, acrolein, and nitrogen dioxide were not detected (benzene was not reported for MM4 in Report #8); in Reports #10–#11 (pub. Dec 17–18), formaldehyde, acrolein, and benzene were not detected, while NO2, PM10, Pb, As, Ni, Cd, and benzo(a)pyrene were described as typical for the area.",
+            "Sampling from Dec 15, 2026: in Report #8 (pub. Dec 16), formaldehyde, acrolein, and nitrogen dioxide were not detected (benzene was not reported for MM4 in Report #8); in Reports #10–#11 (pub. Dec 17–18), formaldehyde, acrolein, and benzene were not detected. Described as typical for the area: NO2 (Reports #10 and #11) and PM10, Pb, As, Ni, Cd, and benzo(a)pyrene (for MM4 in Report #11 only).",
         },
       },
       hProv: "Data provenance",
